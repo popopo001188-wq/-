@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>간사이 여행 지도 & 일정 (2027.01.20 ~ 01.24)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif; }
+    body { background: #f4f6f9; color: #1e293b; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 1000;
+    }
+    .title-area { display: flex; align-items: center; gap: 10px; }
+    .logo-badge {
+      width: 34px; height: 34px; border-radius: 10px; background: #ef4444; color: #fff;
+      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px;
+    }
+    .title-text h1 { font-size: 16px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+    .date-pill { font-size: 11px; background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+    .title-text p { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    .header-actions { display: flex; gap: 8px; }
+    .btn {
+      border: 1px solid #cbd5e1; background: #fff; color: #334155;
+      padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: 0.15s;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .btn-primary:hover { background: #1e293b; }
+
+    .tab-bar {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 8px 16px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      z-index: 999;
+    }
+    .tab-btn {
+      padding: 7px 13px; border-radius: 99px; border: 1px solid #e2e8f0;
+      background: #fff; color: #475569; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.15s;
+    }
+    .tab-btn:hover { background: #f8fafc; }
+    .tab-btn.active { color: #fff; border-color: transparent; box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    .main-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .sidebar {
+      width: 360px;
+      max-width: 100%;
+      background: #f8fafc;
+      border-right: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 500;
+    }
+    .sidebar-header {
+      padding: 12px 16px;
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sidebar-title { font-size: 13.5px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+    .count-badge { font-size: 11px; background: #e2e8f0; color: #475569; padding: 2px 7px; border-radius: 99px; }
+    .fit-btn {
+      font-size: 11.5px; color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe;
+      padding: 4px 9px; border-radius: 6px; font-weight: 600; cursor: pointer;
+    }
+    .fit-btn:hover { background: #dbeafe; }
+
+    .place-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .place-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      transition: 0.15s;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .place-card:hover { border-color: #94a3b8; transform: translateY(-1px); }
+    .place-card.selected { border: 2px solid #2563eb; background: #f8faff; }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .card-left { display: flex; align-items: flex-start; gap: 10px; }
+    .pin-num {
+      width: 24px; height: 24px; border-radius: 50%; color: #fff;
+      font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 1px;
+    }
+    .place-name { font-size: 14px; font-weight: 700; color: #0f172a; }
+    .place-memo { font-size: 12px; color: #64748b; margin-top: 3px; line-height: 1.4; }
+    .tag-pill {
+      font-size: 11px; background: #f1f5f9; color: #475569;
+      padding: 3px 8px; border-radius: 6px; font-weight: 600; flex-shrink: 0;
+    }
+    .card-actions {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .gmap-link {
+      font-size: 11.5px; font-weight: 600; color: #2563eb; background: #eff6ff;
+      padding: 5px 10px; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .gmap-link:hover { background: #dbeafe; }
+    .mini-btns { display: flex; gap: 5px; }
+    .mini-btn {
+      font-size: 11px; color: #64748b; background: #f8fafc; border: 1px solid #e2e8f0;
+      padding: 4px 8px; border-radius: 5px; cursor: pointer;
+    }
+    .mini-btn:hover { background: #e2e8f0; color: #0f172a; }
+
+    .map-wrapper {
+      flex: 1;
+      position: relative;
+      background: #e5e7eb;
+    }
+    #map { width: 100%; height: 100%; z-index: 1; }
+    #vectorMapContainer {
+      display: none;
+      width: 100%;
+      height: 100%;
+      background: #dbeafe;
+      position: relative;
+      overflow: hidden;
+    }
+    .map-mode-toggle {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 800;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 99px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #1e293b;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .custom-pin {
+      width: 28px; height: 28px; border-radius: 50%; color: #fff;
+      font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center;
+      border: 2.5px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      z-index: 2000; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; width: 100%; max-width: 440px; border-radius: 16px;
+      padding: 20px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);
+    }
+    .modal h2 { font-size: 17px; font-weight: 700; margin-bottom: 14px; color: #0f172a; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 4px; }
+    .form-control {
+      width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px;
+    }
+    .search-row { display: flex; gap: 6px; }
+    .search-results {
+      max-height: 130px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px;
+      margin-top: 6px; display: none; background: #f8fafc;
+    }
+    .search-item {
+      padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #e2e8f0; cursor: pointer;
+    }
+    .search-item:hover { background: #eff6ff; }
+    .coord-row { display: flex; gap: 8px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+    @media (max-width: 768px) {
+      .main-container { flex-direction: column-reverse; }
+      .sidebar { width: 100%; height: 48%; border-right: none; border-top: 1px solid #cbd5e1; }
+      .map-wrapper { height: 52%; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <div class="logo-badge">OS</div>
+    <div class="title-text">
+      <h1>간사이 여행 지도 & 일정 <span class="date-pill">2027.01.20 ~ 01.24</span></h1>
+      <p>탭을 누르면 해당 일정·맛집·쇼핑 핀만 지도에 자동 맞춤됩니다.</p>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-primary" onclick="openAddModal()">+ 장소 추가</button>
+    <button class="btn" onclick="openBackupModal()">백업/복원</button>
+    <button class="btn" onclick="resetDefaultData()" style="color:#ef4444;">초기화</button>
+  </div>
+</header>
+
+<div class="tab-bar" id="tabBar"></div>
+
+<div class="main-container">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title" id="sidebarTitle">전체 일정 <span class="count-badge" id="countBadge">0곳</span></div>
+      <button class="fit-btn" onclick="fitCurrentPins()">🎯 화면 맞춤</button>
+    </div>
+    <div class="place-list" id="placeList"></div>
+  </aside>
+
+  <main class="map-wrapper">
+    <button class="map-mode-toggle" id="modeToggleBtn" onclick="toggleMapMode()">
+      <span style="width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block;"></span>
+      벡터 지도로 전환
+    </button>
+    <div id="map"></div>
+    <div id="vectorMapContainer"></div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="placeModal">
+  <div class="modal">
+    <h2 id="modalTitle">새 장소 추가</h2>
+    <input type="hidden" id="editId" />
+    
+    <div class="form-group">
+      <label>카테고리 선택</label>
+      <select class="form-control" id="placeCategory">
+        <option value="day1">1일차 (01.20 오사카 도착)</option>
+        <option value="day2">2일차 (01.21 가이유칸/우메다)</option>
+        <option value="day3">3일차 (01.22 교토)</option>
+        <option value="day4">4일차 (01.23 나라)</option>
+        <option value="day5">5일차 (01.24 귀국)</option>
+        <option value="food">🍽️ 맛집 / 음식점</option>
+        <option value="shop">🛍️ 쇼핑</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>일본 장소 검색 (자동 좌표 입력)</label>
+      <div class="search-row">
+        <input type="text" class="form-control" id="searchQuery" placeholder="예: 이치란 난바, 돈키호테 도톤보리" onkeydown="if(event.key==='Enter') searchLocation()" />
+        <button class="btn btn-primary" type="button" onclick="searchLocation()">검색</button>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+
+    <div class="form-group">
+      <label>장소 이름</label>
+      <input type="text" class="form-control" id="placeName" placeholder="지도에 표시될 이름" />
+    </div>
+
+    <div class="form-group">
+      <label>구분 태그 (예: 맛집, 라멘, 드럭스토어, 숙소)</label>
+      <input type="text" class="form-control" id="placeTag" placeholder="예: 라멘 / 저녁" />
+    </div>
+
+    <div class="form-group">
+      <label>메모</label>
+      <input type="text" class="form-control" id="placeMemo" placeholder="예: 영업시간, 예약 여부, 추천 메뉴 등" />
+    </div>
+
+    <div class="coord-row">
+      <div class="form-group" style="flex:1;">
+        <label>위도 (Latitude)</label>
+        <input type="number" step="any" class="form-control" id="placeLat" placeholder="34.6687" />
+      </div>
+      <div class="form-group" style="flex:1;">
+        <label>경도 (Longitude)</label>
+        <input type="number" step="any" class="form-control" id="placeLng" placeholder="135.5013" />
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn" onclick="closePlaceModal()">취소</button>
+      <button class="btn btn-primary" onclick="savePlace()">저장하기</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="backupModal">
+  <div class="modal">
+    <h2>일정 데이터 백업 및 복원</h2>
+    <p style="font-size:12px; color:#64748b; margin-bottom:10px; line-height:1.4;">
+      아래 코드를 복사해 카카오톡 나와의 채팅에 저장해 두시면, 스마트폰이나 다른 기기에서도 그대로 불러올 수 있습니다.
+    </p>
+    <textarea class="form-control" id="backupText" rows="6" style="font-family:monospace; font-size:11px;"></textarea>
+    <div class="modal-footer">
+      <button class="btn" onclick="copyBackup()">📋 복사하기</button>
+      <button class="btn btn-primary" onclick="restoreBackup()">📥 붙여넣은 데이터 복원</button>
+      <button class="btn" onclick="closeBackupModal()">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'kansai_map_places_v3';
+
+  const CATEGORIES = [
+    { id: 'all', label: '전체', color: '#0f172a', connectLine: false },
+    { id: 'day1', label: '1일차', sub: '간사이공항 → 난바 · 신사이바시', color: '#ef4444', connectLine: true },
+    { id: 'day2', label: '2일차', sub: '가이유칸 · 덴포잔 → 우메다', color: '#2563eb', connectLine: true },
+    { id: 'day3', label: '3일차', sub: '교토 (기요미즈데라 · 기온 · 아라시야마)', color: '#059669', connectLine: true },
+    { id: 'day4', label: '4일차', sub: '나라 사슴공원 · 도다이지 → 난바', color: '#d97706', connectLine: true },
+    { id: 'day5', label: '5일차', sub: '구로몬시장 → 난바 라피트 → 공항', color: '#7c3aed', connectLine: true },
+    { id: 'food', label: '🍽️ 맛집', sub: '저장된 오사카·교토 음식점 & 카페', color: '#f97316', connectLine: false, icon: '🍽️' },
+    { id: 'shop', label: '🛍️ 쇼핑', sub: '드럭스토어 · 백화점 · 편집숍', color: '#9333ea', connectLine: false, icon: '🛍️' }
+  ];
+
+  const DEFAULT_PLACES = [
+    { id: '1', category: 'day1', name: '간사이공항 제2터미널', tag: '도착', memo: '입국 수속 후 제1터미널/난카이선 역 이동', lat: 34.4347, lng: 135.2440 },
+    { id: '2', category: 'day1', name: '난바역 라피트 도착', tag: '이동', memo: '라피트 특급 하차 후 도보 이동 (한국 사전예매)', lat: 34.6644, lng: 135.5015 },
+    { id: '3', category: 'day1', name: '니폰바시 아트 호텔 체크인', tag: '숙소', memo: '4박 연박 숙소 짐 풀기 및 휴식', lat: 34.6669, lng: 135.5074 },
+    { id: '4', category: 'day1', name: '신사이바시스지 산책', tag: '저녁/산책', memo: '아케이드 거리 구경 및 첫날 저녁', lat: 34.6716, lng: 135.5014 },
+
+    { id: '5', category: 'day2', name: '오사카 가이유칸 (해유관)', tag: '관람', memo: '한국 사전예매 바우처 확인 후 입장', lat: 34.6545, lng: 135.4290 },
+    { id: '6', category: 'day2', name: '덴포잔 마켓플레이스 & 대관람차', tag: '점심/구경', memo: '가이유칸 바로 옆 점심 식사 및 관람차', lat: 34.6562, lng: 135.4310 },
+    { id: '7', category: 'day2', name: '우메다 공중정원 전망대', tag: '야경', memo: '해질녘 방문 추천, 오사카 시내 야경', lat: 34.7053, lng: 135.4897 },
+    { id: '8', category: 'day2', name: '햅파이브 관람차 & 우메다 거리', tag: '저녁', memo: '빨간 관람차 및 우메다 야간 산책', lat: 34.7040, lng: 135.5003 },
+
+    { id: '9', category: 'day3', name: '기요미즈데라 (청수사)', tag: '관광', memo: '오전 일찍 방문 권장, 본당 무대 관람', lat: 34.9949, lng: 135.7850 },
+    { id: '10', category: 'day3', name: '산넨자카 · 니넨자카 거리', tag: '산책', memo: '전통 거리 산책 및 기념품 구경', lat: 34.9974, lng: 135.7808 },
+    { id: '11', category: 'day3', name: '기온 거리 & 하나미코지', tag: '점심/산책', memo: '교토 전통 거리 및 가모가와 강변', lat: 35.0036, lng: 135.7751 },
+    { id: '12', category: 'day3', name: '니시키 시장', tag: '간식', memo: '교토의 부엌 먹거리 구경 후 오사카 복귀', lat: 35.0050, lng: 135.7649 },
+
+    { id: '13', category: 'day4', name: '긴테쓰 나라역', tag: '이동', memo: '오사카 난바역에서 쾌속급행 약 40분 이동', lat: 34.6841, lng: 135.8275 },
+    { id: '14', category: 'day4', name: '나라 사슴공원', tag: '관광', memo: '사슴 센베이 체험 및 공원 산책', lat: 34.6851, lng: 135.8430 },
+    { id: '15', category: 'day4', name: '도다이지 (동대사)', tag: '관광', memo: '대불전 관람 후 난바 복귀', lat: 34.6890, lng: 135.8398 },
+    { id: '16', category: 'day4', name: '도톤보리 글리코상 & 야경', tag: '저녁', memo: '도톤보리 강변 산책 및 마지막 밤 즐기기', lat: 34.6687, lng: 135.5013 },
+
+    { id: '17', category: 'day5', name: '구로몬 시장', tag: '아침/간식', memo: '숙소 근처 시장 구경 및 간단한 식사', lat: 34.6655, lng: 135.5063 },
+    { id: '18', category: 'day5', name: '난카이 난바역 출발', tag: '이동', memo: '라피트 특급 탑승하여 간사이공항 이동', lat: 34.6644, lng: 135.5015 },
+    { id: '19', category: 'day5', name: '간사이공항 출국', tag: '귀국', memo: '면세점 쇼핑 및 귀국 수속', lat: 34.4320, lng: 135.2304 },
+
+    { id: 'f1', category: 'food', name: '이치란 라멘 도톤보리점', tag: '라멘', memo: '24시간 영업, 웨이팅 감안하여 방문', lat: 34.6691, lng: 135.5031 },
+    { id: 'f2', category: 'food', name: '미즈노 오코노미야끼', tag: '오코노미야끼', memo: '도톤보리 유명 철판요리 맛집', lat: 34.6681, lng: 135.5023 },
+    { id: 'f3', category: 'food', name: '치보 도톤보리점', tag: '오코노미야끼', memo: '야끼소바와 오코노미야끼 추천', lat: 34.6685, lng: 135.5019 },
+    { id: 'f4', category: 'food', name: '규카츠 모토무라 난바점', tag: '규카츠', memo: '돌판에 직접 구워 먹는 규카츠', lat: 34.6659, lng: 135.5012 },
+    { id: 'f5', category: 'food', name: '아라비카 교토 히가시야마 (%커피)', tag: '카페', memo: '산넨자카 근처 응커피 라떼 추천', lat: 34.9985, lng: 135.7788 },
+
+    { id: 's1', category: 'shop', name: '돈키호테 도톤보리점', tag: '잡화/면세', memo: '관람차 있는 건물, 심야 쇼핑 가능 (면세 여권 필수)', lat: 34.6692, lng: 135.5029 },
+    { id: 's2', category: 'shop', name: '다이마루 백화점 신사이바시점', tag: '백화점', memo: '손수건, 포켓몬센터, 파르코 연결', lat: 34.6733, lng: 135.5008 },
+    { id: 's3', category: 'shop', name: '빅카메라 난바점', tag: '전자/주류', memo: '가전제품, 위스키, 드럭스토어 층별 구성', lat: 34.6656, lng: 135.5037 },
+    { id: 's4', category: 'shop', name: '한큐백화점 우메다 본점', tag: '백화점/손수건', memo: '1층 손수건 코너 및 지하 식품관 디저트', lat: 34.7025, lng: 135.4983 },
+    { id: 's5', category: 'shop', name: '다이코쿠 드럭 난바점', tag: '드럭스토어', memo: '동전파스, 샤론파스, 소화제 등 의약품 구매', lat: 34.6673, lng: 135.5010 }
+  ];
+
+  let places = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    places = (Array.isArray(saved) && saved.length > 0) ? saved : [...DEFAULT_PLACES];
+  } catch (e) {
+    places = [...DEFAULT_PLACES];
+  }
+
+  let currentTab = 'day1';
+  let selectedPlaceId = null;
+  let isVectorMode = false;
+  let map = null;
+  let markersLayer = null;
+  let lineLayer = null;
+
+  function initMap() {
+    try {
+      if (typeof L !== 'undefined') {
+        map = L.map('map', { zoomControl: true }).setView([34.6687, 135.5013], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+        markersLayer = L.layerGroup().addTo(map);
+        lineLayer = L.layerGroup().addTo(map);
+      } else {
+        throw new Error('Leaflet blocked');
+      }
+    } catch (err) {
+      isVectorMode = true;
+      document.getElementById('map').style.display = 'none';
+      document.getElementById('vectorMapContainer').style.display = 'block';
+      document.getElementById('modeToggleBtn').style.display = 'none';
+    }
+  }
+
+  function saveToStorage() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(places));
+    } catch (e) {}
+  }
+
+  function resetDefaultData() {
+    if (!confirm('기본 29개 간사이 일정·맛집·쇼핑 데이터로 초기화하시겠습니까?')) return;
+    places = [...DEFAULT_PLACES];
+    saveToStorage();
+    currentTab = 'day1';
+    renderAll(true);
+  }
+
+  function getCategoryInfo(catId) {
+    return CATEGORIES.find(c => c.id === catId) || CATEGORIES[0];
+  }
+
+  function renderTabs() {
+    const tabBar = document.getElementById('tabBar');
+    tabBar.innerHTML = '';
+    CATEGORIES.forEach(cat => {
+      const count = cat.id === 'all' ? places.length : places.filter(p => p.category === cat.id).length;
+      const btn = document.createElement('button');
+      btn.className = 'tab-btn' + (currentTab === cat.id ? ' active' : '');
+      if (currentTab === cat.id) btn.style.backgroundColor = cat.color;
+      btn.innerHTML = `<span class="dot" style="background:${currentTab === cat.id ? '#fff' : cat.color}"></span>${cat.label} (${count})`;
+      btn.onclick = () => {
+        currentTab = cat.id;
+        selectedPlaceId = null;
+        renderAll(true);
+      };
+      tabBar.appendChild(btn);
+    });
+  }
+
+  function getFilteredPlaces() {
+    if (currentTab === 'all') return places;
+    return places.filter(p => p.category === currentTab);
+  }
+
+  function renderList() {
+    const listEl = document.getElementById('placeList');
+    const titleEl = document.getElementById('sidebarTitle');
+    const filtered = getFilteredPlaces();
+    const catInfo = getCategoryInfo(currentTab);
+
+    titleEl.innerHTML = `<span class="dot" style="background:${catInfo.color}"></span> ${catInfo.label} ${catInfo.sub ? '· ' + catInfo.sub : ''} <span class="count-badge">${filtered.length}곳</span>`;
+    listEl.innerHTML = '';
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center; padding:40px 16px; color:#94a3b8; font-size:13px;">등록된 장소가 없습니다.<br>상단 <b>+ 장소 추가</b> 버튼을 눌러 추가해 보세요.</div>`;
+      return;
+    }
+
+    filtered.forEach((place, idx) => {
+      const pCat = getCategoryInfo(place.category);
+      const badgeLabel = pCat.icon ? pCat.icon : (idx + 1);
+      const gmapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name + ' 일본')}&center=${place.lat},${place.lng}`;
+
+      const card = document.createElement('div');
+      card.className = 'place-card' + (selectedPlaceId === place.id ? ' selected' : '');
+      card.onclick = (e) => {
+        if (e.target.closest('button') || e.target.closest('a')) return;
+        focusPlace(place);
+      };
+
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="card-left">
+            <div class="pin-num" style="background:${pCat.color}">${badgeLabel}</div>
+            <div>
+              <div class="place-name">${place.name}</div>
+              <div class="place-memo">${place.memo || '메모 없음'}</div>
+            </div>
+          </div>
+          <span class="tag-pill">${place.tag || pCat.label}</span>
+        </div>
+        <div class="card-actions">
+          <a href="${gmapUrl}" target="_blank" class="gmap-link">🧭 구글 지도 길찾기</a>
+          <div class="mini-btns">
+            <button class="mini-btn" onclick="openEditModal('${place.id}')">수정</button>
+            <button class="mini-btn" onclick="deletePlace('${place.id}')">삭제</button>
+          </div>
+        </div>
+      `;
+      listEl.appendChild(card);
+    });
+  }
+
+  function renderMap(autoFit = false) {
+    const filtered = getFilteredPlaces();
+    const catInfo = getCategoryInfo(currentTab);
+
+    if (map && markersLayer && lineLayer) {
+      markersLayer.clearLayers();
+      lineLayer.clearLayers();
+      const latlngs = [];
+
+      filtered.forEach((place, idx) => {
+        const pCat = getCategoryInfo(place.category);
+        const badgeLabel = pCat.icon ? pCat.icon : (idx + 1);
+        const coord = [parseFloat(place.lat), parseFloat(place.lng)];
+        if (isNaN(coord[0]) || isNaN(coord[1])) return;
+        latlngs.push(coord);
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="custom-pin" style="background:${pCat.color}">${badgeLabel}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const gmapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}&center=${place.lat},${place.lng}`;
+        const marker = L.marker(coord, { icon }).addTo(markersLayer);
+        marker.bindPopup(`
+          <div style="min-width:160px;">
+            <div style="font-size:11px;font-weight:700;color:${pCat.color};margin-bottom:2px;">${pCat.label} · ${place.tag || ''}</div>
+            <div style="font-size:14px;font-weight:700;color:#0f172a;">${place.name}</div>
+            <div style="font-size:12px;color:#475569;margin:4px 0 8px;">${place.memo || ''}</div>
+            <a href="${gmapUrl}" target="_blank" style="display:inline-block;background:#2563eb;color:#fff;padding:4px 9px;border-radius:5px;font-size:11px;text-decoration:none;font-weight:600;">구글 지도 길찾기</a>
+          </div>
+        `);
+
+        if (selectedPlaceId === place.id) marker.openPopup();
+      });
+
+      if (catInfo.connectLine && latlngs.length > 1) {
+        L.polyline(latlngs, {
+          color: catInfo.color,
+          weight: 3.5,
+          opacity: 0.8,
+          dashArray: '7, 7'
+        }).addTo(lineLayer);
+      }
+
+      if (autoFit && latlngs.length > 0) {
+        map.fitBounds(L.latLngBounds(latlngs), { padding: [50, 50], maxZoom: 15 });
+      }
+    }
+
+    renderVectorMap(filtered);
+  }
+
+  function focusPlace(place) {
+    selectedPlaceId = place.id;
+    renderList();
+    if (!isVectorMode && map) {
+      map.setView([place.lat, place.lng], 16, { animate: true });
+      renderMap(false);
+    } else {
+      renderVectorMap(getFilteredPlaces());
+    }
+  }
+
+  function fitCurrentPins() {
+    if (isVectorMode || !map) {
+      renderVectorMap(getFilteredPlaces());
+      return;
+    }
+    const filtered = getFilteredPlaces();
+    const latlngs = filtered.map(p => [parseFloat(p.lat), parseFloat(p.lng)]).filter(c => !isNaN(c[0]));
+    if (latlngs.length > 0) {
+      map.fitBounds(L.latLngBounds(latlngs), { padding: [50, 50], maxZoom: 15 });
+    }
+  }
+
+  function toggleMapMode() {
+    isVectorMode = !isVectorMode;
+    const mapEl = document.getElementById('map');
+    const vecEl = document.getElementById('vectorMapContainer');
+    const btn = document.getElementById('modeToggleBtn');
+
+    if (isVectorMode) {
+      mapEl.style.display = 'none';
+      vecEl.style.display = 'block';
+      btn.innerHTML = `<span style="width:8px;height:8px;border-radius:50%;background:#2563eb;display:inline-block;"></span> 실제 도로 지도로 전환`;
+      renderVectorMap(getFilteredPlaces());
+    } else {
+      vecEl.style.display = 'none';
+      mapEl.style.display = 'block';
+      btn.innerHTML = `<span style="width:8px;height:8px;border-radius:50%;background:#10b981;display:inline-block;"></span> 벡터 지도로 전환`;
+      if (map) {
+        map.invalidateSize();
+        fitCurrentPins();
+      }
+    }
+  }
+
+  function renderVectorMap(filtered) {
+    const container = document.getElementById('vectorMapContainer');
+    if (!isVectorMode) return;
+
+    const minLat = 34.40, maxLat = 35.05, minLng = 135.20, maxLng = 135.88;
+    const toXY = (lat, lng) => {
+      const x = ((lng - minLng) / (maxLng - minLng)) * 720 + 40;
+      const y = (1 - (lat - minLat) / (maxLat - minLat)) * 520 + 40;
+      return { x, y };
+    };
+
+    const catInfo = getCategoryInfo(currentTab);
+    let polylinePoints = [];
+    let pinsSvg = '';
+
+    filtered.forEach((p, idx) => {
+      const pCat = getCategoryInfo(p.category);
+      const { x, y } = toXY(p.lat, p.lng);
+      polylinePoints.push(`${x},${y}`);
+      const label = pCat.icon ? pCat.icon : (idx + 1);
+      const isSel = selectedPlaceId === p.id;
+      pinsSvg += `
+        <g transform="translate(${x},${y})" style="cursor:pointer" onclick="focusPlaceById('${p.id}')">
+          <circle r="${isSel ? 16 : 12}" fill="${pCat.color}" stroke="#fff" stroke-width="2.5" />
+          <text y="4" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">${label}</text>
+          <rect x="-45" y="15" width="90" height="18" rx="4" fill="rgba(255,255,255,0.92)" stroke="#cbd5e1" stroke-width="0.8"/>
+          <text y="27" text-anchor="middle" fill="#0f172a" font-size="9.5" font-weight="600">${p.name.slice(0, 9)}</text>
+        </g>
+      `;
+    });
+
+    const lineSvg = (catInfo.connectLine && polylinePoints.length > 1)
+      ? `<polyline points="${polylinePoints.join(' ')}" fill="none" stroke="${catInfo.color}" stroke-width="3" stroke-dasharray="6,6" />`
+      : '';
+
+    container.innerHTML = `
+      <svg viewBox="0 0 800 600" width="100%" height="100%" style="background:#cfe4fa;">
+        <path d="M 160,600 L 210,430 L 290,340 L 320,260 L 420,150 L 800,80 L 800,600 Z" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/>
+        <text x="110" y="340" fill="#3b82f6" font-size="16" font-weight="700" opacity="0.7">오사카만 (Osaka Bay)</text>
+        <text x="330" y="330" fill="#64748b" font-size="15" font-weight="700" opacity="0.5">오사카 시내 (난바/우메다)</text>
+        <text x="610" y="110" fill="#64748b" font-size="15" font-weight="700" opacity="0.5">교토 (Kyoto)</text>
+        <text x="660" y="340" fill="#64748b" font-size="15" font-weight="700" opacity="0.5">나라 (Nara)</text>
+        <text x="150" y="540" fill="#64748b" font-size="13" font-weight="700" opacity="0.6">간사이 공항</text>
+        ${lineSvg}
+        ${pinsSvg}
+      </svg>
+    `;
+  }
+
+  function focusPlaceById(id) {
+    const p = places.find(item => item.id === id);
+    if (p) focusPlace(p);
+  }
+
+  function openAddModal() {
+    document.getElementById('modalTitle').textContent = '새 장소 추가';
+    document.getElementById('editId').value = '';
+    document.getElementById('placeCategory').value = currentTab === 'all' ? 'day1' : currentTab;
+    document.getElementById('searchQuery').value = '';
+    document.getElementById('searchResults').style.display = 'none';
+    document.getElementById('placeName').value = '';
+    document.getElementById('placeTag').value = '';
+    document.getElementById('placeMemo').value = '';
+    document.getElementById('placeLat').value = '';
+    document.getElementById('placeLng').value = '';
+    document.getElementById('placeModal').classList.add('open');
+  }
+
+  function openEditModal(id) {
+    const p = places.find(item => item.id === id);
+    if (!p) return;
+    document.getElementById('modalTitle').textContent = '장소 정보 수정';
+    document.getElementById('editId').value = p.id;
+    document.getElementById('placeCategory').value = p.category;
+    document.getElementById('searchQuery').value = '';
+    document.getElementById('searchResults').style.display = 'none';
+    document.getElementById('placeName').value = p.name;
+    document.getElementById('placeTag').value = p.tag || '';
+    document.getElementById('placeMemo').value = p.memo || '';
+    document.getElementById('placeLat').value = p.lat;
+    document.getElementById('placeLng').value = p.lng;
+    document.getElementById('placeModal').classList.add('open');
+  }
+
+  function closePlaceModal() {
+    document.getElementById('placeModal').classList.remove('open');
+  }
+
+  async function searchLocation() {
+    const q = document.getElementById('searchQuery').value.trim();
+    if (!q) return;
+    const resBox = document.getElementById('searchResults');
+    resBox.style.display = 'block';
+    resBox.innerHTML = '<div class="search-item">일본 지역 검색 중...</div>';
+
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q + ' Japan')}&limit=5`;
+      const resp = await fetch(url);
+      const data = await resp.json();
+      if (!data.length) {
+        resBox.innerHTML = '<div class="search-item">검색 결과가 없습니다. 영문이나 일본어 지명으로 검색해 보세요.</div>';
+        return;
+      }
+      resBox.innerHTML = '';
+      data.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'search-item';
+        div.textContent = item.display_name;
+        div.onclick = () => {
+          document.getElementById('placeName').value = q;
+          document.getElementById('placeLat').value = parseFloat(item.lat).toFixed(5);
+          document.getElementById('placeLng').value = parseFloat(item.lon).toFixed(5);
+          resBox.style.display = 'none';
+        };
+        resBox.appendChild(div);
+      });
+    } catch (e) {
+      resBox.innerHTML = '<div class="search-item">검색 연결에 실패했습니다. 위도/경도를 직접 입력해 주세요.</div>';
+    }
+  }
+
+  function savePlace() {
+    const editId = document.getElementById('editId').value;
+    const category = document.getElementById('placeCategory').value;
+    const name = document.getElementById('placeName').value.trim();
+    const tag = document.getElementById('placeTag').value.trim();
+    const memo = document.getElementById('placeMemo').value.trim();
+    const lat = parseFloat(document.getElementById('placeLat').value);
+    const lng = parseFloat(document.getElementById('placeLng').value);
+
+    if (!name || isNaN(lat) || isNaN(lng)) {
+      alert('장소 이름과 위도·경도 좌표를 모두 입력해 주세요.');
+      return;
+    }
+
+    if (editId) {
+      const idx = places.findIndex(p => p.id === editId);
+      if (idx > -1) places[idx] = { ...places[idx], category, name, tag, memo, lat, lng };
+    } else {
+      places.push({ id: 'p_' + Date.now(), category, name, tag, memo, lat, lng });
+    }
+
+    saveToStorage();
+    closePlaceModal();
+    currentTab = category;
+    renderAll(true);
+  }
+
+  function deletePlace(id) {
+    if (!confirm('이 장소를 삭제하시겠습니까?')) return;
+    places = places.filter(p => p.id !== id);
+    saveToStorage();
+    renderAll(false);
+  }
+
+  function openBackupModal() {
+    document.getElementById('backupText').value = JSON.stringify(places);
+    document.getElementById('backupModal').classList.add('open');
+  }
+  function closeBackupModal() {
+    document.getElementById('backupModal').classList.remove('open');
+  }
+  function copyBackup() {
+    const el = document.getElementById('backupText');
+    el.select();
+    document.execCommand('copy');
+    alert('일정 데이터가 복사되었습니다! 카카오톡 나와의 채팅에 붙여넣기 해두세요.');
+  }
+  function restoreBackup() {
+    try {
+      const parsed = JSON.parse(document.getElementById('backupText').value);
+      if (!Array.isArray(parsed)) throw new Error();
+      places = parsed;
+      saveToStorage();
+      closeBackupModal();
+      renderAll(true);
+      alert('일정 데이터가 성공적으로 복원되었습니다!');
+    } catch (e) {
+      alert('올바른 백업 데이터 형식이 아닙니다. 복사한 전체 텍스트를 다시 붙여넣어 주세요.');
+    }
+  }
+
+  function renderAll(autoFit = false) {
+    renderTabs();
+    renderList();
+    renderMap(autoFit);
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    initMap();
+    renderAll(true);
+  });
+</script>
+</body>
+</html>
